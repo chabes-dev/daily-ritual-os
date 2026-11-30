@@ -811,6 +811,10 @@ Please take care of this for me. Tell me what you did, what is still open, and a
 const SPARK_URL='https://spark-v2-chabes-devs-projects.vercel.app/';
 
 const iso=d=>new Date(d).toISOString().slice(0,10);
+/* the AI queue holds things you put off with Later until their day comes */
+const aiReady=i=>!(i.aiAfter&&i.aiAfter>today());
+const aiNow=()=>inState('ai').filter(aiReady);
+const LATERD=n=>addDays(n);
 const addDays=(n,from)=>{const d=new Date((from||today())+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
 const daysTo=s=>Math.round((new Date(s+'T12:00:00')-new Date(today()+'T12:00:00'))/864e5);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1084,12 +1088,12 @@ function navHTML(){
   const od=overdueW().length;
   const t=(p,l,n,red,attr)=>`<button class="tab ${S.page===p?'on':''}" ${attr||`data-page="${p}"`}>${l}${n!=null?`<span class="n ${red?'red':''}">${n}</span>`:''}</button>`;
   return `${t('hall','Town Hall')}${t('map','Town Map')}<span class="navsep"></span><span class="navlabel">Inboxes</span>
-    ${t('','To sort',poolDue().length,0,'data-rit="clear"')}${t('','AI queue',inState('ai').length,0,'data-rit="ai"')}${t('waiting','Waiting',inState('waiting').length,od)}
+    ${t('','To sort',poolDue().length,0,'data-rit="clear"')}${t('','AI queue',aiNow().length,0,'data-rit="ai"')}${t('waiting','Waiting',inState('waiting').length,od)}
     <label class="cap"><input id="cap" placeholder="Something on your mind? → queue"><span>⏎</span></label>`}
 
 /* ======================= RITUAL CARDS (state-aware) ======================= */
 function ritState(){
-  const q=poolDue().length,ai=inState('ai').length,aiOld=inState('ai').filter(stuckWhy).length,od=overdueW().length,tod=S.items.filter(isToday).length;
+  const q=poolDue().length,ai=aiNow().length,aiOld=aiNow().filter(stuckWhy).length,od=overdueW().length,tod=S.items.filter(isToday).length;
   const L=[
     {k:'round',name:S.rit&&S.rit.kind==='round'?'Continue the round':'Weekly round',line:roundDone()?`done ${daysSince(S.lastRound)<1?'today':daysSince(S.lastRound)+' days ago'} · ${inState('week').length} priorities`:`due · last one ${S.lastRound?daysSince(S.lastRound)+' days ago':'never'}`,need:!roundDone(),icon:'↻'},
     {k:'clear',name:'Clear the queue',line:q?q+' waiting to be sorted':'nothing to sort',need:q>0,icon:'⇣',n:q},
@@ -1241,7 +1245,7 @@ function areaQ(id){return [...S.cycles.filter(c=>c.dept===id&&cycDue(c)&&!R().sk
   ...S.items.filter(i=>i.dept===id&&BUCKETS[2].test(i)&&!R().skipped.includes(i.id)).sort(order).map(i=>({i}))]}
 const sizeQ=()=>inState('week').filter(i=>!i.size&&!i.home&&!R().skipped.includes(i.id)).sort(order);
 const clearQ=()=>poolDue().filter(i=>!R().skipped.includes(i.id));
-const aiQ=()=>inState('ai').filter(i=>!R().skipped.includes(i.id)).sort(order);
+const aiQ=()=>aiNow().filter(i=>!R().skipped.includes(i.id)).sort(order);
 
 function railHTML(){
   const r=R(),def=RIT[r.kind],steps=def.steps.filter(s=>s[0]!=='done'),T=Object.entries(r.tally).filter(([,n])=>n);
@@ -1283,8 +1287,8 @@ function stageHTML(){
     else{const d=dept(i.dept);body=`<div class="deck ${Q.length<2?'single':''}"><div class="r-card" id="rcard"><div class="from"><span class="dot" style="--c:${d?d.color:'#bbb'}"></span>${d?d.name:'Unsorted'}${stuckWhy(i)?' · <span style="color:var(--stuck)">'+stuckWhy(i)+'</span>':''}<span class="cnt">${Q.length} to go</span></div>
       <h3>${esc(i.title)}</h3><textarea class="r-instr" data-rinstr="${i.id}">${esc(instr(i))}</textarea>
       <div class="r-tiles" style="margin-top:14px"><button class="r-tile" data-rai="copy"><kbd>C</kbd>⧉ Copy</button><button class="r-tile" data-rai="open"><kbd>O</kbd>Open in Claude ↗</button>
-        <button class="r-tile primary" data-rai="sent"><kbd>S</kbd>Sent → Waiting</button><button class="r-tile" data-rai="done"><kbd>D</kbd>✓ Already done</button><button class="r-tile" data-rai="mine"><kbd>M</kbd>I’ll do it myself</button><button class="r-tile" data-rai="drop"><kbd>X</kbd>✕ Drop it</button><button class="r-tile" data-rskip="1"><kbd>→</kbd>Skip</button></div></div></div>`}
-    cta=i?'Stop here':'Finish';hint=i?'C copy · O open Claude · S sent · D done · M mine · X drop':''}
+        <button class="r-tile primary" data-rai="sent"><kbd>S</kbd>Sent → Waiting</button><button class="r-tile" data-rai="done"><kbd>D</kbd>✓ Already done</button><button class="r-tile" data-rai="mine"><kbd>M</kbd>I’ll do it myself</button><button class="r-tile" data-rai="later"><kbd>L</kbd>⏱ Later</button><button class="r-tile" data-rai="drop"><kbd>X</kbd>✕ Drop it</button><button class="r-tile" data-rskip="1"><kbd>→</kbd>Skip</button></div><div class="r-later"><span>Later →</span>${[['Tomorrow',1],['In 3 days',3],['Next week',7]].map(([l,n])=>`<button class="r-ltr" data-rlater="${LATERD(n)}">${l}</button>`).join('')}<button class="r-ltr" data-rlater="${tAddPer(today(),1,'months')}">Next month</button><label class="r-ltr r-ltrpick">pick a date<input type="date" data-rlaterpick min="${LATERD(1)}"></label></div></div></div>`}
+    cta=i?'Stop here':'Finish';hint=i?'C copy · O open Claude · S sent · D done · M mine · X drop · L later (next week)':''}
   if(id==='rounds'){
     const A=roundAreas();r.visited=r.visited||[];
     const a=A[r.di];
@@ -1349,10 +1353,11 @@ function verdict(s){const i=curItem();if(!i||!i.state)return;
   if(s==='wife'){wifeFlow(i,()=>{tal('wife');save();drawRit()});return}
   if(s==='waiting'){const who=prompt('Who has it?','');if(who===null)return;ritAct(()=>{toWaiting(i,who||'someone',3);tal('waiting')});return}
   ritAct(()=>{snap([i.id]);move(i,s);tal(s)})}
-function aiAct(a){const i=curItem();if(!i||!i.state)return;
+function aiAct(a,when){const i=curItem();if(!i||!i.state)return;
+  if(a==='later'&&!when)when=LATERD(7);
   if(a==='copy'){copy(instr(i));return}
   if(a==='open'){copy(instr(i));window.open('https://claude.ai/new?q='+encodeURIComponent(instr(i)),'_blank');return}
-  ritAct(()=>{if(a==='sent'){toWaiting(i,'Claude',2);tal('sent')}else if(a==='done'){snap([i.id]);move(i,'done');tal('done')}else if(a==='mine'){snap([i.id]);move(i,'week');tal('mine')}else{snap([i.id]);move(i,'dropped');tal('dropped')}})}
+  ritAct(()=>{if(a==='sent'){toWaiting(i,'Claude',2);tal('sent')}else if(a==='done'){snap([i.id]);move(i,'done');tal('done')}else if(a==='later'){snap([i.id]);i.aiAfter=when;i.movedAt=Date.now();save();tal('later');toast('back in the AI queue '+short(when))}else if(a==='mine'){snap([i.id]);move(i,'week');tal('mine')}else{snap([i.id]);move(i,'dropped');tal('dropped')}})}
 function wireRit(el,focus){
   const q=s=>el.querySelector(s),r=R();
   el.querySelectorAll('[data-rpause]').forEach(b=>b.onclick=pauseRit);
@@ -1367,6 +1372,8 @@ function wireRit(el,focus){
   el.querySelectorAll('[data-rstake]').forEach(b=>b.onclick=()=>{const i=curItem();if(!i)return;const v=+b.dataset.rstake;i.stakes=i.stakes===v?0:v;save();drawRit()});
   el.querySelectorAll('[data-rv]').forEach(b=>b.onclick=()=>verdict(b.dataset.rv));
   el.querySelectorAll('[data-rai]').forEach(b=>b.onclick=()=>aiAct(b.dataset.rai));
+  el.querySelectorAll('[data-rlater]').forEach(b=>b.onclick=()=>aiAct('later',b.dataset.rlater));
+  const lp=el.querySelector('[data-rlaterpick]');if(lp)lp.onchange=()=>{if(lp.value)aiAct('later',lp.value)};
   el.querySelectorAll('[data-rinstr]').forEach(t=>{t.oninput=()=>{byId(t.dataset.rinstr).instr=t.value;save()};t.onkeydown=e=>e.stopPropagation()});
   el.querySelectorAll('[data-rskip]').forEach(b=>b.onclick=()=>{const i=curItem();if(!i)return;ritAct(()=>{r.skipped.push(i.id)})});
   el.querySelectorAll('[data-rdel]').forEach(b=>b.onclick=()=>{const i=curItem();if(!i)return;ritAct(()=>{snap([i.id]);S.items=S.items.filter(x=>x!==i);toast('deleted',true)})});
@@ -1396,13 +1403,13 @@ function ritKey(e){
     if(id==='clear'&&!i.dept&&/^[1-9]$/.test(k)){ROOT.querySelector(`[data-rdept="${DEPTS[+k-1].id}"]`).click();return true}
     if(/^[1-3]$/.test(k)){ROOT.querySelector(`[data-rstake="${STAKES[+k-1].v}"]`).click();return true}
     const v=VERD.find(x=>x[1].toLowerCase()===k);if(v){verdict(v[0]);return true}return true}
-  if(id==='aiq'&&i){const m={c:'copy',o:'open',s:'sent',d:'done',m:'mine',x:'drop'}[k];if(m)aiAct(m);return true}
+  if(id==='aiq'&&i){const m={c:'copy',o:'open',s:'sent',d:'done',m:'mine',x:'drop',l:'later'}[k];if(m)aiAct(m);return true}
   if(id==='size'&&i){if(/^[1-5]$/.test(k))ROOT.querySelector(`[data-rsize="${SIZES[+k-1].v}"]`).click();if(k==='h')ROOT.querySelector('[data-rsize="home"]').click();if(k==='d')ROOT.querySelector('[data-rsize="now"]').click();return true}
   if(id==='time'&&/^[0-4]$/.test(k)){ROOT.querySelector(`[data-rtime="${TIMES[+k].v}"]`).click();return true}
   if((id==='paper'||id==='plate')&&k==='c'){copy(id==='paper'?prioText():'TODAY\n'+S.items.filter(isToday).map(i=>'☐ '+i.title).join('\n'));return true}
   if(e.key==='Backspace'&&!typing){ritBack();return true}
   return true}
-function startAI(){if(!inState('ai').length){toast('nothing in the AI queue');return}S.rit={kind:'ai',step:0,started:Date.now(),tally:{},just:[],di:0,skipped:[],open:true};save();drawRit(true)}
+function startAI(){if(!aiNow().length){const n=inState('ai').length;toast(n?'nothing due in the AI queue — '+n+' later':'nothing in the AI queue');return}S.rit={kind:'ai',step:0,started:Date.now(),tally:{},just:[],di:0,skipped:[],open:true};save();drawRit(true)}
 function startClear(){if(!poolDue().length){toast('nothing to sort');return}S.rit={kind:'clear',step:0,started:Date.now(),tally:{},just:[],di:0,skipped:[],open:true};save();drawRit(true)}
 
 /* ======================= RENDER + WIRING ======================= */
@@ -1488,10 +1495,11 @@ function verdict(s){const i=curItem();if(!i||!i.state)return;
   if(s==='wife'){wifeFlow(i,()=>{tal('wife');save();drawRit()});return}
   if(s==='waiting'){const who=prompt('Who has it?','');if(who===null)return;ritAct(()=>{toWaiting(i,who||'someone',3);tal('waiting')},'right');return}
   ritAct(()=>{snap([i.id]);move(i,s);tal(s)},DIR[s])}
-function aiAct(a){const i=curItem();if(!i||!i.state)return;
+function aiAct(a,when){const i=curItem();if(!i||!i.state)return;
+  if(a==='later'&&!when)when=LATERD(7);
   if(a==='copy'){copy(instr(i));return}
   if(a==='open'){copy(instr(i));window.open('https://claude.ai/new?q='+encodeURIComponent(instr(i)),'_blank');return}
-  ritAct(()=>{if(a==='sent'){toWaiting(i,'Claude',2);tal('sent')}else if(a==='done'){snap([i.id]);move(i,'done');tal('done')}else if(a==='mine'){snap([i.id]);move(i,'week');tal('mine')}else{snap([i.id]);move(i,'dropped');tal('dropped')}},DIR[a==='drop'?'dropped':a])}
+  ritAct(()=>{if(a==='sent'){toWaiting(i,'Claude',2);tal('sent')}else if(a==='done'){snap([i.id]);move(i,'done');tal('done')}else if(a==='later'){snap([i.id]);i.aiAfter=when;i.movedAt=Date.now();save();tal('later');toast('back in the AI queue '+short(when))}else if(a==='mine'){snap([i.id]);move(i,'week');tal('mine')}else{snap([i.id]);move(i,'dropped');tal('dropped')}},DIR[a==='drop'?'dropped':a])}
 const _curItem=curItem;curItem=function(){const id=RS()[0];return WCUR[id]?WCUR[id]():_curItem()};
 const _ritNext=ritNext;ritNext=function(){const id=RS()[0];if(['sbg','waiq'].includes(id)){goStep(1);return}if(id==='done'){endRit();return}beep(740);_ritNext()};
 function endRit(){const k=S.rit.kind,secs=Math.floor((Date.now()-S.rit.started)/1000);
@@ -1636,7 +1644,7 @@ function navHTML(){
       <label class="cap"><input id="cap" placeholder="Dump it → work inbox"><span>⏎</span></label>`}
   const od=overdueW().length,t=(p,l,n,red,attr)=>`<button class="tab ${S.page===p?'on':''}" ${attr||`data-page="${p}"`}>${l}${n!=null?`<span class="n ${red?'red':''}">${n}</span>`:''}</button>`;
   return ms+`${t('hall','Town Hall')}${t('map','Town Map')}<span class="navsep"></span>
-    ${t('','To sort',poolDue().length,0,'data-rit="clear"')}${t('','AI queue',inState('ai').length,0,'data-rit="ai"')}${t('waiting','Waiting',inState('waiting').length,od)}
+    ${t('','To sort',poolDue().length,0,'data-rit="clear"')}${t('','AI queue',aiNow().length,0,'data-rit="ai"')}${t('waiting','Waiting',inState('waiting').length,od)}
     <label class="cap"><input id="cap" placeholder="On your mind? → queue"><span>⏎</span></label>`}
 
 function render(){
@@ -1693,7 +1701,7 @@ function navHTML(){
   return `<div class="modesw"><button data-gowork="1" title="Tab">Work</button><button class="on">Personal</button></div>
     <label class="cap"><input id="cap" placeholder="On your mind? → queue"><span>⏎</span></label><button class="more2" data-menu="1" title="Sync, backup, done list">⋯</button>
     <div class="tabs">${t('hall','Town Hall')}${t('map','Town Map')}<span class="navsep"></span>
-    ${t('','To sort',poolDue().length,0,'data-rit="clear"')}${t('','AI queue',inState('ai').length,0,'data-rit="ai"')}${t('waiting','Waiting',inState('waiting').length,od)}</div>`}
+    ${t('','To sort',poolDue().length,0,'data-rit="clear"')}${t('','AI queue',aiNow().length,0,'data-rit="ai"')}${t('waiting','Waiting',inState('waiting').length,od)}</div>`}
 function render(){
   APP.dataset.skin='1';APP.dataset.mode='town';
   ROOT.getElementById('nav').innerHTML=navHTML();
