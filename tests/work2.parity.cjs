@@ -24,6 +24,27 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓ '+m)}else{fai
  ok(tile&&/Book the flights:done/.test(st)&&/Renew the passport:ai/.test(st),'Personal AI queue: ✓ Already done finishes it and moves on ('+st+')');
  await p.keyboard.press('d');await p.waitForTimeout(700);
  ok(await p.evaluate(()=>S.town.items.find(i=>i.title==='Renew the passport').state)==='done','… and D does the same');
+ await p.keyboard.press('Escape');await p.waitForTimeout(200);
+ /* Personal AI queue: Later → tomorrow keeps it in the queue, hidden until then */
+ await p.evaluate(()=>{tAdd('Compare the insurance quotes',null,'ai');tAdd('Draft the school email',null,'ai');window.render()});await p.waitForTimeout(200);
+ await p.evaluate(()=>{const R=document.getElementById('town2').shadowRoot;[...R.querySelectorAll('[data-rit="ai"]')][0].click()});await p.waitForTimeout(400);
+ const first=await p.evaluate(()=>document.getElementById('town2').shadowRoot.querySelector('#rcard h3').textContent);
+ await p.evaluate(()=>{const R=document.getElementById('town2').shadowRoot;R.querySelector('[data-rlater]').click()});await p.waitForTimeout(700);
+ const it=await p.evaluate(t=>{const i=S.town.items.find(x=>x.title===t);return i.state+'|'+i.aiAfter},first);
+ const next=await p.evaluate(()=>{const h=document.getElementById('town2').shadowRoot.querySelector('#rcard h3');return h?h.textContent:''});
+ ok(it.startsWith('ai|')&&it.split('|')[1]>await p.evaluate(()=>today())&&next!==first,'Personal AI queue: Later → Tomorrow keeps it queued but hidden till then; the next card shows ('+it+')');
+ await p.keyboard.press('Escape');await p.waitForTimeout(200);
+ const cnt=await p.evaluate(()=>{const R=document.getElementById('town2').shadowRoot;const b=[...R.querySelectorAll('.tab')].find(x=>x.textContent.startsWith('AI queue'));return b?b.textContent:''});
+ ok(cnt==='AI queue1','… and the AI queue count only counts what’s ready now ('+cnt+')');
+ await p.evaluate(t=>{S.town.items.find(x=>x.title===t).aiAfter=today();window.render()},first);await p.waitForTimeout(200);
+ ok(await p.evaluate(()=>{const R=document.getElementById('town2').shadowRoot;return [...R.querySelectorAll('.tab')].find(x=>x.textContent.startsWith('AI queue')).textContent})==='AI queue2','… on its day it’s back');
+ /* Work AI round: Later → out of today, into the backlog's For AI row with the date */
+ await p.evaluate(()=>{S.ui.mode='work';S.ui.workView='home';const [a]=add('Summarise the research deck','work');a.sorted=true;a.lane='batch';assign('work','buffer',a.id,true);save();window.render()});await p.waitForTimeout(300);
+ await p.evaluate(()=>{const R=document.getElementById('work2').shadowRoot;R.querySelector('[data-go="ai"]').click()});await p.waitForTimeout(400);
+ const wt=await p.evaluate(()=>document.getElementById('work2').shadowRoot.querySelector('#rcard h3').textContent);
+ await p.keyboard.press('l');await p.waitForTimeout(600);
+ const w=await p.evaluate(t=>{const i=S.items.find(x=>x.text===t);return [i.bucket,i.ai,i.snoozeUntil,plan('work').buffer.includes(i.id),backlogCol(i)].join('|')},wt);
+ ok(w.startsWith('backlog|true|')&&w.includes('|false|sched')&&w.split('|')[2]===await p.evaluate(()=>tAddPer(today(),7,'days')),'Work AI round: L = later (next week): out of today, in the backlog under Scheduled, still for AI ('+w+')');
  await p.keyboard.press('Escape');await p.evaluate(()=>{S.ui.mode='work';save();window.render()});await p.waitForTimeout(300);
  /* the look switch in ⋯: classic ↔ new, on the page and inside the layer, and it survives a reload */
  const looks=()=>p.evaluate(()=>({html:document.documentElement.dataset.look,host:document.getElementById('work2').dataset.look,

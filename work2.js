@@ -860,7 +860,8 @@ function pageWaiting(){const L=waiting().sort((a,b)=>(wLate(b)-wLate(a))||((a._w
 /* ---------- AI round: one card at a time over today's AI slot ---------- */
 function startAI(){if(!buffer().length){toast('nothing in today’s AI slot');return}UI().rit={started:Date.now(),tally:{},skipped:[],open:true};save();drawRit()}
 const aiQ=()=>buffer().filter(i=>!UI().rit.skipped.includes(i.id));
-const TL={sent:'sent to AI',done:'done',mine:'taken back',off:'off today'};
+const TL={sent:'sent to AI',done:'done',mine:'taken back',off:'off today',later:'later'};
+const LATERD=n=>{const d=new Date(today()+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
 let RCLOCK=null;
 function drawRit(){const el=$('rit'),r=UI().rit;
   if(!r||!r.open){el.className='';el.innerHTML='';clearInterval(RCLOCK);RCLOCK=null;return}
@@ -875,23 +876,28 @@ function drawRit(){const el=$('rit'),r=UI().rit;
       <div class="r-body">${i?`<div class="deck ${Q.length<2?'single':''}"><div class="r-card" id="rcard"><div class="from"><span class="dot" style="--c:${dot(i)}"></span>${(lane(i)||{name:'Unsorted'}).name}<span class="cnt">${Q.length} to go</span></div>
         <h3>${esc(i.text)}</h3><textarea class="r-instr" id="rinstr">${esc(instr(i))}</textarea>
         <div class="r-tiles" style="margin-top:14px"><button class="r-tile" data-ai="copy"><kbd>C</kbd>⧉ Copy</button><button class="r-tile" data-ai="open"><kbd>O</kbd>Open in Claude ↗</button>
-          <button class="r-tile primary" data-ai="sent"><kbd>S</kbd>Sent → Waiting</button><button class="r-tile" data-ai="done"><kbd>D</kbd>✓ Already done</button><button class="r-tile" data-ai="mine"><kbd>M</kbd>I’ll do it myself</button><button class="r-tile" data-ai="off"><kbd>X</kbd>Not today</button><button class="r-tile" data-ai="skip"><kbd>→</kbd>Skip</button></div></div></div>`
+          <button class="r-tile primary" data-ai="sent"><kbd>S</kbd>Sent → Waiting</button><button class="r-tile" data-ai="done"><kbd>D</kbd>✓ Already done</button><button class="r-tile" data-ai="mine"><kbd>M</kbd>I’ll do it myself</button><button class="r-tile" data-ai="off"><kbd>X</kbd>Not today</button><button class="r-tile" data-ai="later"><kbd>L</kbd>⏱ Later</button><button class="r-tile" data-ai="skip"><kbd>→</kbd>Skip</button></div><div class="r-later"><span>Later →</span>${[['Tomorrow',1],['In 3 days',3],['Next week',7]].map(([l,n])=>`<button class="r-ltr" data-wlater="${LATERD(n)}">${l}</button>`).join('')}<button class="r-ltr" data-wlater="${tAddPer(today(),1,'months')}">Next month</button><label class="r-ltr r-ltrpick">pick a date<input type="date" data-wlaterpick min="${LATERD(1)}"></label></div></div></div>`
         :`<div class="r-clear"><b>Handed off.</b><p>${tot} decided this round.</p></div>`}</div>
-      <div class="r-bar"><button class="r-go" data-close="1">${i?'Stop here':'Back to Home'} <kbd>⏎</kbd></button><span class="r-hint">${i?'C copy · O open Claude · S sent · D done · M mine · X not today':''}</span></div></div></div>`;
+      <div class="r-bar"><button class="r-go" data-close="1">${i?'Stop here':'Back to Home'} <kbd>⏎</kbd></button><span class="r-hint">${i?'C copy · O open Claude · S sent · D done · M mine · X not today · L later (next week)':''}</span></div></div></div>`;
   const tick=()=>{const c=$('rclock');if(c&&UI().rit){const s=Math.floor((Date.now()-UI().rit.started)/1000);c.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}};
   tick();if(!RCLOCK)RCLOCK=setInterval(tick,1000);
   el.querySelectorAll('[data-ai]').forEach(b=>b.onclick=()=>aiAct(b.dataset.ai));
+  el.querySelectorAll('[data-wlater]').forEach(b=>b.onclick=()=>aiAct('later',b.dataset.wlater));
+  const lp=el.querySelector('[data-wlaterpick]');if(lp)lp.onchange=()=>{if(lp.value)aiAct('later',lp.value)};
   el.querySelector('[data-pause]').onclick=closeRit;el.querySelector('[data-close]').onclick=closeRit;
   const ta=$('rinstr');if(ta)ta.onkeydown=e=>e.stopPropagation()}
 let BUSY=false;
-function aiAct(a){const r=UI().rit,i=aiQ()[0];if(!i||BUSY)return;const ta=$('rinstr'),text=ta?ta.value:instr(i);
+function aiAct(a,when){const r=UI().rit,i=aiQ()[0];if(!i||BUSY)return;const ta=$('rinstr'),text=ta?ta.value:instr(i);
   if(a==='copy'){cp(text);return}
   if(a==='open'){cp(text);window.open('https://claude.ai/new?q='+encodeURIComponent(text),'_blank');return}
-  const c=$('rcard'),dir={sent:'right',done:'up',mine:'up',off:'down',skip:'left'}[a];
+  if(a==='later'&&!when){aiAct('later',LATERD(7));return}   /* the L key and the tile: next week; the row picks another day */
+  const c=$('rcard'),dir={sent:'right',done:'up',mine:'up',off:'down',later:'down',skip:'left'}[a];
   const run=()=>{BUSY=false;if(a==='skip')r.skipped.push(i.id);
     else{if(a==='sent')toWait(i,'Claude',2);else if(a==='done')finishIt(i);
       else if(a==='mine'){if(!assign('work','batch',i.id,true)&&!assign('work','next',i.id,true))clearFromPlan('work',i.id);save()}
       else if(a==='off'){clearFromPlan('work',i.id);save()}
+      /* later: off today, into the backlog's For AI row, back on that day (it shows under Scheduled until then) */
+      else if(a==='later'){clearFromPlan('work',i.id);i.ai=true;i.snoozeUntil=when;setBucket(i,'backlog');save();toast('back '+dl(when)+' — For AI')}
       r.tally[a]=(r.tally[a]||0)+1}
     save();drawRit()};
   if(c){BUSY=true;c.classList.add('out','to-'+dir);setTimeout(run,200)}else run()}
@@ -952,7 +958,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(w2h);
 const appSheetOpen=()=>['layer','mlayer','dplayer'].some(id=>{const e=document.getElementById(id);return e&&e.innerHTML});
 function keys(e,t){LAST_INPUT=Date.now();const typing=/INPUT|TEXTAREA|SELECT/.test(t.tagName||''),r=UI().rit,k=e.key.toLowerCase();
   if(r&&r.open){if(e.key==='Escape'||(e.key==='Enter'&&!typing)){e.preventDefault();closeRit();return}if(typing||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
-    const m={c:'copy',o:'open',s:'sent',d:'done',m:'mine',x:'off',arrowright:'skip'}[k];if(m){e.preventDefault();aiAct(m)}return}
+    const m={c:'copy',o:'open',s:'sent',d:'done',m:'mine',x:'off',l:'later',arrowright:'skip'}[k];if(m){e.preventDefault();aiAct(m)}return}
   if(typing)return;
   if(e.key==='Tab'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey){e.preventDefault();R().ui.mode='personal';save();window.render();return}
   if(e.key==='Enter'&&UI().page==='home'){e.preventDefault();go(ritState().next.k)}}

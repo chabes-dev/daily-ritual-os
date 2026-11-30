@@ -106,6 +106,16 @@
 .wkl span:last-child{margin-left:auto;font-weight:500}
 .wli b.tod{font:600 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--hot);margin-left:4px}
 
+
+/* AI rounds: put one off to a day */
+.r-card .r-instr{min-height:120px}
+.r-bar{z-index:5}   /* the bottom bar stays on top of a tall card (it's pinned while you scroll) */   /* room for the Later row without running into the bottom bar */
+.r-later{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;font-size:13.5px;color:var(--ink-3)}
+.r-ltr{font:500 13.5px var(--sans);padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface,#fff);color:var(--ink-2);cursor:pointer}
+.r-ltr:hover{border-color:var(--ink-3);color:var(--ink)}
+.r-ltrpick{position:relative}
+.r-ltrpick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+
 /* Look A · Lime — the layers' side of look.css */
 :host(:not([data-look="classic"])) .t2app[data-skin]{--bg:#E8E9E5;--surface:#FFFFFF;--card:#FFFFFF;--sunken:#F1F2EE;--line:#E2E3DE;--line-soft:#F1F2EE;--ink:#141414;--ink-2:#525458;--ink-3:#9A9CA0;--dark:#161616;--dark-2:#262626;--dark-3:#262626;
   --g50:#F1F2EE;--g100:#F1F2EE;--g200:#E2E3DE;--g300:#E2E3DE;--serif:'Outfit',system-ui,sans-serif;--sans:'Outfit',system-ui,sans-serif;--mono:'Outfit',system-ui,sans-serif;--rp:28px;--pshadow:0 1px 2px rgba(0,0,0,.04),0 14px 34px -18px rgba(0,0,0,.18);--shadow:0 1px 2px rgba(0,0,0,.04),0 14px 34px -18px rgba(0,0,0,.18);--hw:#161616;--hws:#EEF6C8;--hwl:#EEF6C8;--hp:#161616;--hps:#D9F1EA;--hpl:#D9F1EA;--hwi:#161616;--hpi:#161616;font-family:'Outfit',system-ui,sans-serif}
