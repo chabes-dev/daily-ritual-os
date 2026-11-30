@@ -1283,8 +1283,8 @@ function stageHTML(){
     else{const d=dept(i.dept);body=`<div class="deck ${Q.length<2?'single':''}"><div class="r-card" id="rcard"><div class="from"><span class="dot" style="--c:${d?d.color:'#bbb'}"></span>${d?d.name:'Unsorted'}${stuckWhy(i)?' · <span style="color:var(--stuck)">'+stuckWhy(i)+'</span>':''}<span class="cnt">${Q.length} to go</span></div>
       <h3>${esc(i.title)}</h3><textarea class="r-instr" data-rinstr="${i.id}">${esc(instr(i))}</textarea>
       <div class="r-tiles" style="margin-top:14px"><button class="r-tile" data-rai="copy"><kbd>C</kbd>⧉ Copy</button><button class="r-tile" data-rai="open"><kbd>O</kbd>Open in Claude ↗</button>
-        <button class="r-tile primary" data-rai="sent"><kbd>S</kbd>Sent → Waiting</button><button class="r-tile" data-rai="mine"><kbd>M</kbd>I’ll do it myself</button><button class="r-tile" data-rai="drop"><kbd>X</kbd>✕ Drop it</button><button class="r-tile" data-rskip="1"><kbd>→</kbd>Skip</button></div></div></div>`}
-    cta=i?'Stop here':'Finish';hint=i?'C copy · O open Claude · S sent · M mine · X drop':''}
+        <button class="r-tile primary" data-rai="sent"><kbd>S</kbd>Sent → Waiting</button><button class="r-tile" data-rai="done"><kbd>D</kbd>✓ Already done</button><button class="r-tile" data-rai="mine"><kbd>M</kbd>I’ll do it myself</button><button class="r-tile" data-rai="drop"><kbd>X</kbd>✕ Drop it</button><button class="r-tile" data-rskip="1"><kbd>→</kbd>Skip</button></div></div></div>`}
+    cta=i?'Stop here':'Finish';hint=i?'C copy · O open Claude · S sent · D done · M mine · X drop':''}
   if(id==='rounds'){
     const A=roundAreas();r.visited=r.visited||[];
     const a=A[r.di];
@@ -1352,7 +1352,7 @@ function verdict(s){const i=curItem();if(!i||!i.state)return;
 function aiAct(a){const i=curItem();if(!i||!i.state)return;
   if(a==='copy'){copy(instr(i));return}
   if(a==='open'){copy(instr(i));window.open('https://claude.ai/new?q='+encodeURIComponent(instr(i)),'_blank');return}
-  ritAct(()=>{if(a==='sent'){toWaiting(i,'Claude',2);tal('sent')}else if(a==='mine'){snap([i.id]);move(i,'week');tal('mine')}else{snap([i.id]);move(i,'dropped');tal('dropped')}})}
+  ritAct(()=>{if(a==='sent'){toWaiting(i,'Claude',2);tal('sent')}else if(a==='done'){snap([i.id]);move(i,'done');tal('done')}else if(a==='mine'){snap([i.id]);move(i,'week');tal('mine')}else{snap([i.id]);move(i,'dropped');tal('dropped')}})}
 function wireRit(el,focus){
   const q=s=>el.querySelector(s),r=R();
   el.querySelectorAll('[data-rpause]').forEach(b=>b.onclick=pauseRit);
@@ -1396,7 +1396,7 @@ function ritKey(e){
     if(id==='clear'&&!i.dept&&/^[1-9]$/.test(k)){ROOT.querySelector(`[data-rdept="${DEPTS[+k-1].id}"]`).click();return true}
     if(/^[1-3]$/.test(k)){ROOT.querySelector(`[data-rstake="${STAKES[+k-1].v}"]`).click();return true}
     const v=VERD.find(x=>x[1].toLowerCase()===k);if(v){verdict(v[0]);return true}return true}
-  if(id==='aiq'&&i){const m={c:'copy',o:'open',s:'sent',m:'mine',x:'drop'}[k];if(m)aiAct(m);return true}
+  if(id==='aiq'&&i){const m={c:'copy',o:'open',s:'sent',d:'done',m:'mine',x:'drop'}[k];if(m)aiAct(m);return true}
   if(id==='size'&&i){if(/^[1-5]$/.test(k))ROOT.querySelector(`[data-rsize="${SIZES[+k-1].v}"]`).click();if(k==='h')ROOT.querySelector('[data-rsize="home"]').click();if(k==='d')ROOT.querySelector('[data-rsize="now"]').click();return true}
   if(id==='time'&&/^[0-4]$/.test(k)){ROOT.querySelector(`[data-rtime="${TIMES[+k].v}"]`).click();return true}
   if((id==='paper'||id==='plate')&&k==='c'){copy(id==='paper'?prioText():'TODAY\n'+S.items.filter(isToday).map(i=>'☐ '+i.title).join('\n'));return true}
@@ -1491,7 +1491,7 @@ function verdict(s){const i=curItem();if(!i||!i.state)return;
 function aiAct(a){const i=curItem();if(!i||!i.state)return;
   if(a==='copy'){copy(instr(i));return}
   if(a==='open'){copy(instr(i));window.open('https://claude.ai/new?q='+encodeURIComponent(instr(i)),'_blank');return}
-  ritAct(()=>{if(a==='sent'){toWaiting(i,'Claude',2);tal('sent')}else if(a==='mine'){snap([i.id]);move(i,'week');tal('mine')}else{snap([i.id]);move(i,'dropped');tal('dropped')}},DIR[a==='drop'?'dropped':a])}
+  ritAct(()=>{if(a==='sent'){toWaiting(i,'Claude',2);tal('sent')}else if(a==='done'){snap([i.id]);move(i,'done');tal('done')}else if(a==='mine'){snap([i.id]);move(i,'week');tal('mine')}else{snap([i.id]);move(i,'dropped');tal('dropped')}},DIR[a==='drop'?'dropped':a])}
 const _curItem=curItem;curItem=function(){const id=RS()[0];return WCUR[id]?WCUR[id]():_curItem()};
 const _ritNext=ritNext;ritNext=function(){const id=RS()[0];if(['sbg','waiq'].includes(id)){goStep(1);return}if(id==='done'){endRit();return}beep(740);_ritNext()};
 function endRit(){const k=S.rit.kind,secs=Math.floor((Date.now()-S.rit.started)/1000);
