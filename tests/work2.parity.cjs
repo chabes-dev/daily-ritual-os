@@ -16,6 +16,15 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓ '+m)}else{fai
    S.ui.workView='home';save();window.render()});
  const tab=async name=>{await p.locator('#work2 .tab',{hasText:name}).first().click();await p.waitForTimeout(250)};
  ok(await p.locator('#work2 .hb').count()===1,'Home: the new home');
+ /* Personal AI queue: ✓ Already done, by click and by the D key */
+ await p.evaluate(()=>{tAdd('Book the flights',null,'ai');tAdd('Renew the passport',null,'ai');S.ui.mode='personal';save();window.render()});await p.waitForTimeout(300);
+ await p.evaluate(()=>{const R=document.getElementById('town2').shadowRoot;[...R.querySelectorAll('[data-rit="ai"]')][0].click()});await p.waitForTimeout(400);
+ const tile=await p.evaluate(()=>{const R=document.getElementById('town2').shadowRoot;const b=R.querySelector('[data-rai="done"]');if(b)b.click();return !!b});await p.waitForTimeout(700);
+ const st=await p.evaluate(()=>S.town.items.filter(i=>['Book the flights','Renew the passport'].includes(i.title)).map(i=>i.title+':'+i.state).join(','));
+ ok(tile&&/Book the flights:done/.test(st)&&/Renew the passport:ai/.test(st),'Personal AI queue: ✓ Already done finishes it and moves on ('+st+')');
+ await p.keyboard.press('d');await p.waitForTimeout(700);
+ ok(await p.evaluate(()=>S.town.items.find(i=>i.title==='Renew the passport').state)==='done','… and D does the same');
+ await p.keyboard.press('Escape');await p.evaluate(()=>{S.ui.mode='work';save();window.render()});await p.waitForTimeout(300);
  /* the look switch in ⋯: classic ↔ new, on the page and inside the layer, and it survives a reload */
  const looks=()=>p.evaluate(()=>({html:document.documentElement.dataset.look,host:document.getElementById('work2').dataset.look,
    bg:getComputedStyle(document.body).backgroundColor,hero:getComputedStyle(document.getElementById('work2').shadowRoot.querySelector('.hb')).backgroundImage.slice(0,30)}));
