@@ -908,16 +908,17 @@ function navHTML(){const od=waiting().filter(wLate).length,pg=stripOn()?'':UI().
   const t=(attr,l,on,n,red)=>`<button class="tab ${on?'on':''}" ${attr}>${l}${n!=null?`<span class="n ${red?'red':''}">${n}</span>`:''}</button>`;
   return `<div class="modesw"><button class="on">Work</button><button data-personal="1" title="Tab">Personal</button></div>
     <div class="tabs">${t('data-page="home"','Home',pg==='home')}${t('data-view="today"','Today',wv==='today')}${t('data-view="backlog"','Backlog',wv==='backlog',inBacklog('work').length||null)}${t('data-view="goals"','Goals',wv==='goals')}<span class="navsep"></span>
-    ${t('data-go="ai"','AI round',false,buffer().length)}${t('data-page="waiting"','Waiting',pg==='waiting',waiting().length,od)}</div>
+    ${t('data-go="ai"','AI round',false,buffer().length)}${t('data-page="waiting"','Waiting',pg==='waiting',waiting().length,od)}${window.TEAM?t('data-page="team"','Team',pg==='team',window.TEAM.count()||null,window.TEAM.count()>0):''}</div>
     <label class="cap"><input id="cap" placeholder="Dump it → work inbox"><span>⏎</span></label><button class="more2" data-menu="1" title="Sync, backup, done list">⋯</button>`}
 function render(){
   migrateW2();
   APP.toggleAttribute('data-strip',stripOn());
   if(stripOn()){$('nav').innerHTML=navHTML();$('stage').innerHTML='';wire();return}
-  if(!['home','waiting'].includes(UI().page))UI().page='home';
+  if(!['home','waiting','team'].includes(UI().page)||(UI().page==='team'&&!window.TEAM))UI().page='home';
   $('nav').innerHTML=navHTML();
-  const st=$('stage');st.innerHTML=UI().page==='waiting'?pageWaiting():home();st.className='w-'+UI().page;
-  wire();drawRit()}
+  const st=$('stage'),pg=UI().page;
+  st.innerHTML=pg==='waiting'?pageWaiting():pg==='team'?`<style>${window.TEAM.css}</style>`+window.TEAM.page():home();st.className='w-'+pg;
+  wire();if(pg==='team')window.TEAM.wire(st,{save,render,toast,cp});drawRit()}
 function wire(){const on=(s,f)=>APP.querySelectorAll(s).forEach(b=>b.onclick=e=>f(b,e));
   on('[data-go]',b=>go(b.dataset.go));
   on('[data-page]',b=>{UI().page=b.dataset.page;R().ui.workView='home';save();window.render()});
