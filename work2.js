@@ -786,6 +786,8 @@ const P=()=>plan('work');
 const waiting=()=>live().filter(i=>i.lane==='followup');
 const wLate=i=>!!(i.lane==='followup'&&i._wait&&i._wait.checkBack&&i._wait.checkBack<=today());
 const buffer=()=>P().buffer.map(byId).filter(i=>i&&!i.done);
+/* everything waiting for AI: today's slot first, then anything sorted to AI whose day has come */
+const aiAll=()=>{const b=buffer(),ids=new Set(b.map(i=>i.id));return [...b,...live().filter(i=>i.ai&&i.sorted&&!ids.has(i.id)&&!(i.snoozeUntil&&i.snoozeUntil>today())&&i.lane!=='followup')]};
 const ritSteps=()=>zSteps('work'),ritDoneN=()=>(R().ritual.work||[]).filter(id=>ritSteps().some(x=>x.id===id)).length;
 const ritualDone=()=>ritDoneN()>=ritSteps().length;
 const cDay=i=>new Date(i.created||Date.now()).toISOString().slice(0,10);
@@ -859,8 +861,8 @@ function pageWaiting(){const L=waiting().sort((a,b)=>(wLate(b)-wLate(a))||((a._w
     ||'<div class="empty"><h3>Nobody has the ball.</h3><p>Anything in your Follow Up lane shows up here.</p></div>'}</div></div>`}
 
 /* ---------- AI round: one card at a time over today's AI slot ---------- */
-function startAI(){if(!buffer().length){toast('nothing in today’s AI slot');return}UI().rit={started:Date.now(),tally:{},skipped:[],open:true};save();drawRit()}
-const aiQ=()=>buffer().filter(i=>!UI().rit.skipped.includes(i.id));
+function startAI(){if(!aiAll().length){toast('nothing waiting for AI');return}UI().rit={started:Date.now(),tally:{},skipped:[],open:true};save();drawRit()}
+const aiQ=()=>aiAll().filter(i=>!UI().rit.skipped.includes(i.id));
 const TL={sent:'sent to AI',done:'done',mine:'taken back',off:'off today',later:'later'};
 const LATERD=n=>{const d=new Date(today()+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
 let RCLOCK=null;
@@ -893,7 +895,7 @@ function aiAct(a,when){const r=UI().rit,i=aiQ()[0];if(!i||BUSY)return;const ta=$
   if(a==='open'){cp(text);window.open('https://claude.ai/new?q='+encodeURIComponent(text),'_blank');return}
   if(a==='later'&&!when){aiAct('later',LATERD(7));return}   /* the L key and the tile: next week; the row picks another day */
   const c=$('rcard'),dir={sent:'right',done:'up',mine:'up',off:'down',later:'down',skip:'left'}[a];
-  const run=()=>{BUSY=false;if(a==='skip')r.skipped.push(i.id);
+  const run=()=>{BUSY=false;if(a==='skip'||a==='mine'||a==='off'){r.skipped.push(i.id);if(a==='mine')i.ai=false}
     else{if(a==='sent')toWait(i,'Claude',2);else if(a==='done')finishIt(i);
       else if(a==='mine'){if(!assign('work','batch',i.id,true)&&!assign('work','next',i.id,true))clearFromPlan('work',i.id);save()}
       else if(a==='off'){clearFromPlan('work',i.id);save()}
@@ -910,7 +912,7 @@ function navHTML(){const od=waiting().filter(wLate).length,pg=stripOn()?'':UI().
   const calm=window.CALM&&window.CALM.on();
   if(calm){const tk=wv==='today'||wv==='backlog'||pg==='waiting',tn=window.TEAM?window.TEAM.count():0;
     return `<div class="modesw"><button class="on">Work</button><button data-personal="1" title="Tab">Personal</button></div>
-    <div class="tabs">${t('data-page="home"','Home',pg==='home')}${t('data-view="today"','Tasks',tk)}${t('data-view="goals"','Goals',wv==='goals')}${window.TEAM?t('data-page="team"','Team',pg==='team',tn||null,tn>0):''}${tk?`<span class="navsep"></span><span class="subtabs">${t('data-view="today"','Today',wv==='today')}${t('data-view="backlog"','Backlog',wv==='backlog',inBacklog('work').length||null)}${t('data-page="waiting"','Waiting',pg==='waiting',waiting().length||null,od)}${t('data-go="ai"','For AI',false,buffer().length||null)}</span>`:''}</div>
+    <div class="tabs">${t('data-page="home"','Home',pg==='home')}${t('data-view="today"','Tasks',tk)}${t('data-view="goals"','Goals',wv==='goals')}${window.TEAM?t('data-page="team"','Team',pg==='team',tn||null,tn>0):''}${tk?`<span class="navsep"></span><span class="subtabs">${t('data-view="today"','Today',wv==='today')}${t('data-view="backlog"','Backlog',wv==='backlog',inBacklog('work').length||null)}${t('data-page="waiting"','Waiting',pg==='waiting',waiting().length||null,od)}${t('data-go="ai"','For AI',false,aiAll().length||null)}</span>`:''}</div>
     <label class="cap"><input id="cap" placeholder="Dump it → work inbox"><span>⏎</span></label><button class="more2" data-menu="1" title="Sync, backup, done list">⋯</button>`}
   return `<div class="modesw"><button class="on">Work</button><button data-personal="1" title="Tab">Personal</button></div>
     <div class="tabs">${t('data-page="home"','Home',pg==='home')}${t('data-view="today"','Today',wv==='today')}${t('data-view="backlog"','Backlog',wv==='backlog',inBacklog('work').length||null)}${t('data-view="goals"','Goals',wv==='goals')}<span class="navsep"></span>
@@ -972,8 +974,9 @@ function keys(e,t){LAST_INPUT=Date.now();const typing=/INPUT|TEXTAREA|SELECT/.te
   if(typing)return;
   if(e.key==='Tab'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey){e.preventDefault();R().ui.mode='personal';save();window.render();return}
   if(e.key==='Enter'&&UI().page==='home'){e.preventDefault();go(ritState().next.k)}}
-window.addEventListener('keydown',e=>{if(!active()||appSheetOpen()||e.composedPath().includes(host))return;keys(e,document.body);e.stopImmediatePropagation()},true);
-host.addEventListener('keydown',e=>{if(!active()||appSheetOpen())return;keys(e,e.composedPath()[0]||host);e.stopPropagation()});
+const ritOpen=()=>!!(UI().rit&&UI().rit.open);
+window.addEventListener('keydown',e=>{if((!active()&&!ritOpen())||appSheetOpen()||e.composedPath().includes(host))return;keys(e,document.body);e.stopImmediatePropagation()},true);
+host.addEventListener('keydown',e=>{if((!active()&&!ritOpen())||appSheetOpen())return;keys(e,e.composedPath()[0]||host);e.stopPropagation()});
 
 migrateW2();
 /* draw at load on Home and also on Today / Backlog / Goals (the bar), so a refresh never shows the old header */

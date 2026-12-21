@@ -45,8 +45,8 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓ '+m)}else{fai
  await W('#cpers').fill('Call Mom');await W('[data-cnext]').click();await wait(400);
  ok(await E(()=>S.ritual.workDate===today()&&zSteps('work').every(x=>S.ritual.work.includes(x.id))),'Done: today’s ritual counts as done everywhere');
  ok(await E(()=>S.town.items.some(i=>i.title==='Call Mom')),'… the personal thing lands in Personal');
- ok(await W('.cm .asum h1').isVisible()&&await W('.cm .tr').count()===pl.n+1,'Home after: Today, the list and the personal line');
- await W('.cm .tr').first().click();await wait();
+ ok(await W('.cm .asum h1').isVisible()&&await W('.cm .now').count()===1&&await W('.cm .tr').count()===pl.n,'Home after: Today, the list and the personal line');
+ await W('.ndone').click();await wait();
  ok(await E(()=>S.items.find(i=>i.text==='Late deck').done)===true&&/1\s*of/.test(await W('.bigring').innerText()),'tick: done, ring moves');
  await W('.cm .tr.ok').first().click();await wait();
  ok(await E(()=>!S.items.find(i=>i.text==='Late deck').done),'… untick brings it back');
@@ -65,6 +65,31 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓ '+m)}else{fai
  await W('.subtabs .tab',{hasText:'Waiting'}).click();await wait();
  ok(await W('.wrow').count()===1,'… Waiting is one tap away');
  await p.locator('#work2 .tab',{hasText:'Home'}).first().click();await wait();
+
+ /* round 2: Next week, For AI beyond today's slot, Now / Later today / copy for One Thing */
+ await E(()=>{add('Plan the offsite\nAsk Claude for a recap','work');window.render()});await wait();
+ await W('[data-csortnow]').click();await wait(300);
+ ok(/Next week/.test(await W('.where.w5').innerText()),'Sort has Next week');
+ await p.keyboard.press('n');await wait(320);await p.keyboard.press('a');await wait(320);
+ const nw=await E(()=>{const i=S.items.find(x=>x.text==='Plan the offsite');return [i.bucket,i.snoozeUntil,new Date(i.snoozeUntil+'T12:00:00').getDay()].join('|')});
+ ok(nw.startsWith('backlog|')&&nw.endsWith('|1'),'N = Next week: in the backlog until next Monday ('+nw+')');
+ await p.keyboard.press('Escape');await wait();
+ await p.locator('#work2 .tab',{hasText:'Tasks'}).first().click();await wait(300);
+ const fa=(await W('.subtabs').innerText()).replace(/\s+/g,' ');ok(/For AI 3/.test(fa),'For AI counts everything sent to AI, not just today’s slot ('+fa+')');
+ await W('.subtabs .tab',{hasText:'For AI'}).click();await wait(400);
+ ok(await W('#rcard').count()===1,'… and opens the AI round');
+ await p.keyboard.press('Escape');await wait();
+ await p.locator('#work2 .tab',{hasText:'Home'}).first().click();await wait(300);
+ const first=await W('.now b').innerText();
+ await W('[data-clast]').click();await wait();
+ ok(await W('.now b').innerText()!==first,'Later today ↓ moves Now to the end');
+ const second=(await W('.tr .tx').first().innerText());
+ await W('.tr').first().hover();await W('[data-cfirst]').first().click();await wait();
+ ok(await W('.now b').innerText()===second,'↑ now makes a task the Now');
+ await W('[data-cone]').click();await wait();
+ ok(/copied/.test(await W('#toast').innerText()),'Copy for One Thing copies the list');
+ await W('.ndone').click();await wait();
+ ok(await W('.sk.nx',{hasText:'Done'}).count()===1,'✓ Done moves it to Done and the next one becomes Now');
  /* reload + switch back */
  await p.reload();await wait(700);
  ok(await W('.cm .asum').isVisible(),'a refresh keeps Today');
