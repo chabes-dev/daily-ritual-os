@@ -11,7 +11,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓ '+m)}else{fai
  await p.goto(B+'/index.html');await p.waitForTimeout(500);
  const E=(f,a)=>p.evaluate(f,a),W=s=>p.locator('#work2 '+s),wait=()=>p.waitForTimeout(200);
  const day=n=>E(n=>{const d=new Date(today()+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)},n);
- await E(()=>{S.ui.mode='work';S.ui.workView='home';save();window.render()});
+ await E(()=>{S.ui.calm=false;S.ui.mode='work';S.ui.workView='home';save();window.render()});
  await p.locator('#work2 .tab',{hasText:'Team'}).click();await wait();
  ok(await W('.tm-board').isVisible(),'Work → Team opens the board');
  ok((await W('.tm-col h4').allInnerTexts()).map(t=>t.split('\n')[0]).join('|').toUpperCase()==='TO HAND OUT|KICK-OFF|FIGURING OUT|DOING|REVIEWS|BOSS CALL|DELIVERED','… columns: To hand out, Kick-off … Delivered');

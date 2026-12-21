@@ -764,6 +764,7 @@ kbd.k{font:600 11px var(--mono);border:1px solid var(--line);background:var(--su
 @media (max-width:760px){.top{flex-wrap:wrap}.nav{overflow-x:auto;flex-wrap:nowrap;width:100%;padding-bottom:4px}.nav .tab,.modesw{flex:none}.cap{order:9;width:100%!important;margin:6px 0 0}.hall{height:auto}.hero3,.h3-row{grid-template-columns:1fr!important}.hb .nm{font-size:38px}.wrow,.whead{grid-template-columns:1fr!important}.hb .go{position:static;align-self:flex-start;margin-top:16px}}
 @media (max-width:760px){#rit.open{grid-template-columns:1fr!important;grid-template-rows:auto 1fr}.r-rail{flex-direction:row!important;align-items:center;gap:12px;padding:12px 16px!important;border-right:0!important;border-bottom:1px solid var(--line)}.r-rail .ring,.r-rail .r-tally,.r-rail .r-steps,.r-rail .r-kind{display:none!important}.r-rail .r-title{font-size:22px;margin:0}.r-foot{margin:0 0 0 auto!important}.r-stage{overflow:auto;min-height:0}.r-inner{padding:22px 18px 40px!important}.r-name{font-size:40px!important}.r-tiles{grid-template-columns:1fr 1fr!important}}
 }
+.subtabs{display:flex;gap:4px}.subtabs .tab{font-size:16px;padding:9px 14px}.subtabs .tab.on{background:var(--sunken);color:var(--ink)}
 </style><link rel="stylesheet" href="/frame2.css"><div class="t2app" data-skin="1" data-mode="work"><header class="top"><span class="brand">Daily Ritual</span><nav class="nav" id="nav"></nav></header><main id="stage"></main><div id="rit"></div><div id="toast"></div></div>`;
 const APP=ROOT.querySelector('.t2app'),$=id=>ROOT.getElementById(id);
 const UI=()=>{const u=R().ui;if(!u._w2||typeof u._w2!=='object')u._w2={page:'home'};return u._w2};
@@ -906,6 +907,11 @@ function closeRit(){if(UI().rit){UI().rit.open=false;UI().rit=null}save();drawRi
 /* ---------- frame ---------- */
 function navHTML(){const od=waiting().filter(wLate).length,pg=stripOn()?'':UI().page,wv=stripOn()?R().ui.workView:'';
   const t=(attr,l,on,n,red)=>`<button class="tab ${on?'on':''}" ${attr}>${l}${n!=null?`<span class="n ${red?'red':''}">${n}</span>`:''}</button>`;
+  const calm=window.CALM&&window.CALM.on();
+  if(calm){const tk=wv==='today'||wv==='backlog'||pg==='waiting',tn=window.TEAM?window.TEAM.count():0;
+    return `<div class="modesw"><button class="on">Work</button><button data-personal="1" title="Tab">Personal</button></div>
+    <div class="tabs">${t('data-page="home"','Home',pg==='home')}${t('data-view="today"','Tasks',tk)}${t('data-view="goals"','Goals',wv==='goals')}${window.TEAM?t('data-page="team"','Team',pg==='team',tn||null,tn>0):''}${tk?`<span class="navsep"></span><span class="subtabs">${t('data-view="today"','Today',wv==='today')}${t('data-view="backlog"','Backlog',wv==='backlog',inBacklog('work').length||null)}${t('data-page="waiting"','Waiting',pg==='waiting',waiting().length||null,od)}${t('data-go="ai"','For AI',false,buffer().length||null)}</span>`:''}</div>
+    <label class="cap"><input id="cap" placeholder="Dump it → work inbox"><span>⏎</span></label><button class="more2" data-menu="1" title="Sync, backup, done list">⋯</button>`}
   return `<div class="modesw"><button class="on">Work</button><button data-personal="1" title="Tab">Personal</button></div>
     <div class="tabs">${t('data-page="home"','Home',pg==='home')}${t('data-view="today"','Today',wv==='today')}${t('data-view="backlog"','Backlog',wv==='backlog',inBacklog('work').length||null)}${t('data-view="goals"','Goals',wv==='goals')}<span class="navsep"></span>
     ${t('data-go="ai"','AI round',false,buffer().length)}${t('data-page="waiting"','Waiting',pg==='waiting',waiting().length,od)}${window.TEAM?t('data-page="team"','Team',pg==='team',window.TEAM.count()||null,window.TEAM.count()>0):''}</div>
@@ -917,8 +923,10 @@ function render(){
   if(!['home','waiting','team'].includes(UI().page)||(UI().page==='team'&&!window.TEAM))UI().page='home';
   $('nav').innerHTML=navHTML();
   const st=$('stage'),pg=UI().page;
-  st.innerHTML=pg==='waiting'?pageWaiting():pg==='team'?`<style>${window.TEAM.css}</style>`+window.TEAM.page():home();st.className='w-'+pg;
-  wire();if(pg==='team')window.TEAM.wire(st,{save,render,toast,cp});drawRit()}
+  const calm=pg==='home'&&window.CALM&&window.CALM.on();
+  st.innerHTML=pg==='waiting'?pageWaiting():pg==='team'?`<style>${window.TEAM.css}</style>`+window.TEAM.page():calm?`<style>${window.CALM.css}</style>`+window.CALM.page():home();st.className='w-'+pg+(calm?' w-calm':'');
+  wire();if(pg==='team')window.TEAM.wire(st,{save,render,toast,cp});if(calm)window.CALM.wire(st,calmCtx());drawRit()}
+const calmCtx=()=>({save,render,toast,cp,toWait,finishIt,UI,root:$('stage')});
 function wire(){const on=(s,f)=>APP.querySelectorAll(s).forEach(b=>b.onclick=e=>f(b,e));
   on('[data-go]',b=>go(b.dataset.go));
   on('[data-page]',b=>{UI().page=b.dataset.page;R().ui.workView='home';save();window.render()});
@@ -936,9 +944,9 @@ function wire(){const on=(s,f)=>APP.querySelectorAll(s).forEach(b=>b.onclick=e=>
   const cap=$('cap');if(cap)cap.onkeydown=e=>{if(e.key==='Enter'&&cap.value.trim()){add(cap.value.trim(),'work');cap.value='';save();render();toast('in the work inbox — the ritual sorts it')}}}
 function menu(btn){let m=$('menu2');if(m){m.remove();return}
   m=document.createElement('div');m.id='menu2';m.className='menu2';
-  m.innerHTML=`<button data-m="sync">${esc(syncLabel())}</button><button data-m="done">Done list</button><button data-m="exp">↓ Export a backup</button><button data-m="imp">↑ Import a backup</button><button data-m="look">${lookNow()==="classic"?"✦ Switch to the new look":"◐ Switch to the classic look"}</button><button data-m="classic">Open the classic app</button><div class="mv">Daily Ritual ${APPVER} · work2 · r5</div>`;
+  m.innerHTML=`<button data-m="sync">${esc(syncLabel())}</button><button data-m="done">Done list</button><button data-m="exp">↓ Export a backup</button><button data-m="imp">↑ Import a backup</button><button data-m="look">${lookNow()==="classic"?"✦ Switch to the new look":"◐ Switch to the classic look"}</button><button data-m="calm">${window.CALM&&window.CALM.on()?'Switch to the full Work (all rituals and tabs)':'✦ Switch to the calm Work'}</button><button data-m="classic">Open the classic app</button><div class="mv">Daily Ritual ${APPVER} · work2 · r5</div>`;
   APP.appendChild(m);const r=btn.getBoundingClientRect();m.style.top=(r.bottom+6)+'px';m.style.right=Math.max(8,innerWidth-r.right)+'px';
-  m.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{m.remove();({sync:syncSheet,done:doneSheet,exp:()=>exportBackup(false),imp:importBackup,look:toggleLook,classic:()=>{location.search='?classic=1'}})[b.dataset.m]()});
+  m.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{m.remove();({sync:syncSheet,done:doneSheet,exp:()=>exportBackup(false),imp:importBackup,look:toggleLook,calm:()=>{R().ui.calm=!(window.CALM&&window.CALM.on());UI().page='home';R().ui.workView='home';save();window.render()},classic:()=>{location.search='?classic=1'}})[b.dataset.m]()});
   setTimeout(()=>{const c=ev=>{if(!m.contains(ev.composedPath()[0]))m.remove();ROOT.removeEventListener('click',c)};ROOT.addEventListener('click',c)},0)}
 
 /* ---------- hand-off with app_1 (and town2, which wraps render first) ---------- */
@@ -960,6 +968,7 @@ const appSheetOpen=()=>['layer','mlayer','dplayer'].some(id=>{const e=document.g
 function keys(e,t){LAST_INPUT=Date.now();const typing=/INPUT|TEXTAREA|SELECT/.test(t.tagName||''),r=UI().rit,k=e.key.toLowerCase();
   if(r&&r.open){if(e.key==='Escape'||(e.key==='Enter'&&!typing)){e.preventDefault();closeRit();return}if(typing||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
     const m={c:'copy',o:'open',s:'sent',d:'done',m:'mine',x:'off',l:'later',arrowright:'skip'}[k];if(m){e.preventDefault();aiAct(m)}return}
+  if(window.CALM&&UI().page==='home'&&!stripOn()&&window.CALM.key(e,typing,calmCtx()))return;
   if(typing)return;
   if(e.key==='Tab'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.shiftKey){e.preventDefault();R().ui.mode='personal';save();window.render();return}
   if(e.key==='Enter'&&UI().page==='home'){e.preventDefault();go(ritState().next.k)}}

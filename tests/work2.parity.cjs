@@ -9,7 +9,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓ '+m)}else{fai
 (async()=>{await new Promise(r=>srv.listen(0,r));const B='http://localhost:'+srv.address().port;const b=await chromium.launch();const errs=[];
  const p=await (await b.newContext({viewport:{width:1000,height:700}})).newPage();p.on('pageerror',e=>errs.push(e.message));
  await p.goto(B+'/index.html');
- await p.evaluate(()=>{S.ui.mode='work';S.hours.work=6;S.hours.date=today();
+ await p.evaluate(()=>{S.ui.calm=false;S.ui.mode='work';S.hours.work=6;S.hours.date=today();
    const L=add('First thing\nSecond thing\nThird thing','work');L.forEach(i=>{i.sorted=true;i.lane='batch'});
    assign('work','batch',L[0].id,true);assign('work','batch',L[1].id,true);
    const B=add('Backlog one\nBacklog two','work');B.forEach(i=>{i.sorted=true;i.lane='batch';setBucket(i,'backlog')});
