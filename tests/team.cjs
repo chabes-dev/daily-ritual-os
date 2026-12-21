@@ -52,7 +52,7 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('  ✓ '+m)}else{fai
  ok(await E(()=>JSON.stringify(S.team.tasks[0].more))==='{"days":3,"why":"client data late"}','“She asked for more time” logs days and why');
  await W('[data-tback]').click();await wait();
  ok(await W('.tm-card.yours').count()===1&&/asks \+3 days/.test(await W('.tm-card.yours').innerText()),'the card shows Your turn · asks +3 days');
- ok(/Team1/.test((await W('.tab.on').innerText()).replace(/\s/g,'')),'the Team tab counts it');
+ ok((await W('.tab.on').innerText()).replace(/\s/g,'')==='Team'+await E(()=>TEAM.count())&&await E(()=>TEAM.count())>=1,'the Team tab counts it (your turn + a 1:1 that is due)');
  await W('[data-yact]').click();await wait();
  ok(await E(()=>S.team.tasks[0].d.dl)===await day(27)&&await E(()=>!S.team.tasks[0].more),'Give 3 days moves the deadline 3 days and clears it');
  /* quiet / no deadline */
