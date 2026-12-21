@@ -1,6 +1,6 @@
 "use strict";
 const KEY='os_v3';
-const APPVER='v16';   /* shown at the bottom of the ⋯ menu — bump it so a new version is easy to spot */
+const APPVER='v17';   /* shown at the bottom of the ⋯ menu — bump it so a new version is easy to spot */
 const SPARK_URL='https://spark-v2-chabes-devs-projects.vercel.app/';
 const REEL_URL='https://reel-chabes-devs-projects.vercel.app/';
 /* phones/tablets: no hover, no drag-and-drop, no keyboard — copy and controls adapt */

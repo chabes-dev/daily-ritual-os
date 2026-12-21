@@ -20,9 +20,10 @@ const inToday=id=>{const p=P();return p.deep===id||p.batch.includes(id)||p.next.
 const ritualDoneToday=()=>{const s=R().ritual||{};return s.workDate===today()&&zSteps('work').every(x=>(s.work||[]).includes(x.id))};
 const mondayDone=()=>(R().ritual||{}).mon===isoWeek();
 const isMonday=()=>new Date().getDay()===1;
+const nextMon=()=>{const d=new Date(today()+'T12:00:00');d.setDate(d.getDate()+((8-d.getDay())%7||7));return d.toISOString().slice(0,10)};
 
 /* ---------- the four steps ---------- */
-const WHERE=[['today','Today','do it','T'],['week','This week','soon','W'],['later','Later','backlog','L'],['drop','Drop','not needed','X'],
+const WHERE=[['today','Today','do it','T'],['week','This week','soon','W'],['nextwk','Next week','back on Monday','N'],['later','Later','backlog','L'],['drop','Drop','not needed','X'],
              ['ai','→ AI','Claude does it','A'],['team','→ Team','hand it out','G'],['wait','Waiting','on someone','F'],['imp','Important','a bigger thing','I']];
 const STEPS=['Dump','Sort','Pick today','Go'];
 function start(ctx){const u=U();u.rit={step:0,dump:'',sorted:[],picks:null,personal:''};u.open=true;ctx.save();ctx.render()}
@@ -45,7 +46,8 @@ function sortOne(i,w,ctx){
   else if(w==='wait'){mark(i);ctx.toWait(i,'',3)}
   else{mark(i);if(w==='imp')i.lane='important';
     if(w==='ai')i.ai=true;
-    setBucket(i,w==='later'?'backlog':'board');
+    setBucket(i,w==='later'||w==='nextwk'?'backlog':'board');
+    if(w==='nextwk')i.snoozeUntil=nextMon();
     if(w==='today')i._calmToday=today()}
   U().rit.sorted.push({t:i.text,w});ctx.save()}
 
@@ -82,7 +84,8 @@ function ritView(){const r=U().rit,n=r.step;
     pane=`<span class="k">Step 2 of 4${Q.length?` · ${r.sorted.length+1} of ${r.sorted.length+Q.length}`:''}</span><h2>${Q.length?'Where does it go?':'All sorted.'}</h2>
     <p class="s">${Q.length?'One tap or one key each. Nothing else to decide.':'Nice. On to picking today.'}</p>
     ${i?`<div class="stack">${Q.length>1?'<div class="behind"></div>':''}<div class="sortc" id="csc"><span class="n"><span>new · from your dump</span><span>${Q.length} left</span></span><b>${esc(i.text)}</b>
-      <div class="where">${WHERE.map(([k,l,s,key])=>`<button data-cwhere="${k}">${l}<small>${s}</small><kbd>${key}</kbd></button>`).join('')}</div></div></div>`:''}
+      <div class="where w5">${WHERE.slice(0,5).map(([k,l,s,key])=>`<button data-cwhere="${k}">${l}<small>${s}</small><kbd>${key}</kbd></button>`).join('')}</div>
+      <div class="where">${WHERE.slice(5).map(([k,l,s,key])=>`<button data-cwhere="${k}">${l}<small>${s}</small><kbd>${key}</kbd></button>`).join('')}</div></div></div>`:''}
     <div class="sorted">${r.sorted.slice(-8).map(s=>`<span>${esc(s.t.length>34?s.t.slice(0,32)+'…':s.t)} → <b>${(WHERE.find(w=>w[0]===s.w)||[])[1]}</b></span>`).join('')}</div>
     <div class="foot">${Q.length?'<button class="link" data-cskip>Sort these later</button>':''}<button class="next" data-cnext ${Q.length?'disabled':''}>Pick today <kbd>⏎</kbd></button></div>`}
   else if(n===2){const C=candidates(),picks=r.picks||defaultPicks(),h=R().hours.work,cap=holds(),over=picks.length>cap;
@@ -119,20 +122,30 @@ function homeBefore(){const late=onBoard('work').filter(isLate).length,fu=onBoar
    <aside class="hside"><span class="sk">${notes.length?'Waiting for you':'All clear'}</span>${notes.join('')||'<div class="nt calm"><span><b>Nothing waiting.</b><small>Just the ritual.</small></span></div>'}
     <button class="stuck" data-creset>Stuck? <u>Energy reset</u></button></aside></div></div>`}
 
-function homeAfter(){const p=P(),ids=[p.deep,...p.batch,...p.next,...p.buffer].filter(Boolean);
+/* Today after the ritual: one thing at a time — the first open one is NOW, the rest wait underneath */
+function todayIds(){const p=P(),base=[p.deep,...p.batch,...p.next,...p.buffer].filter(Boolean),r=R().ritual,ord=(r.calmOrder&&r.calmOrder.date===today())?r.calmOrder.ids:[];
+  return [...ord.filter(id=>base.includes(id)),...base.filter(id=>!ord.includes(id))]}
+function oneThingText(){const L=todayIds().map(byId).filter(Boolean).map(i=>i.text),pers=R().ritual.calmPersonal;
+  if(pers&&pers.date===today())L.push(pers.text);return L.join('\n')}
+function homeAfter(){const p=P(),ids=todayIds();
   const doneToday=R().items.filter(i=>i.mode==='work'&&i.done&&i.doneAt&&new Date(i.doneAt).toISOString().slice(0,10)===today()&&(R().ritual.calmAt?i.doneAt>=R().ritual.calmAt:true));
   const open_=ids.map(byId).filter(Boolean),pers=R().ritual.calmPersonal&&R().ritual.calmPersonal.date===today()?R().ritual.calmPersonal:null;
   const persItem=pers&&R().town?R().town.items.find(x=>x.id===pers.id):null,persDone=!!(persItem&&persItem.state==='done');
   const n=open_.length+doneToday.length+(pers?1:0),d=doneToday.length+(persDone?1:0),off=327-(n?d/n:0)*327;
-  const row=(i,ok)=>`<div class="tr ${i.id===p.deep?'deepr':''} ${ok?'ok':''}" data-ctick="${i.id}"><i>${ok?'✓':''}</i><span class="tx">${esc(i.text)}</span>${i.id===p.deep?'<span class="lbl">the deep one</span>':p.buffer.includes(i.id)?'<span class="lbl">to AI</span>':i.lane==='followup'?'<span class="lbl">waiting</span>':''}</div>`;
+  const tag=i=>i.id===p.deep?'the deep one':p.buffer.includes(i.id)?'to AI':i.lane==='followup'?'waiting':'';
+  const now=open_[0],rest=open_.slice(1),inbox=raw('work').length;
   const at=R().ritual.calmAt?new Date(R().ritual.calmAt).toLocaleTimeString('en',{hour:'numeric',minute:'2-digit'}):'';
   return `<div class="cm"><div class="agrid"><div class="asum"><span class="sk">Ritual done${at?' · '+at:''}</span><h1>Today</h1>
     <div class="bigring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="10"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--ink)" stroke-width="10" stroke-linecap="round" stroke-dasharray="327" stroke-dashoffset="${off}"/></svg><span>${d}<small>of ${n} done</small></span></div>
     <small class="sub">${dateTxt()}</small>
-    <div class="after-foot"><button data-cadd>+ add one more</button><button data-creset>Stuck? Energy reset</button>${mondayDone()?'':`<button data-cmon>Monday ritual${isMonday()?' · today':''}</button>`}<button data-cagain>Redo the ritual</button></div></div>
-   <div class="today">${open_.map(i=>row(i,false)).join('')}${doneToday.map(i=>row(i,true)).join('')}
+    <div class="after-foot"><button class="dark" data-cone>⧉ Copy for One Thing</button><button data-cadd>+ add one more</button>${inbox?`<button data-csortnow>${inbox} new in the inbox · sort</button>`:''}<button data-creset>Stuck? Energy reset</button>${mondayDone()?'':`<button data-cmon>Monday ritual${isMonday()?' · today':''}</button>`}<button data-cagain>Redo the ritual</button></div></div>
+   <div class="today">
+    ${now?`<div class="now"><span class="sk">Now${tag(now)?' · '+tag(now):''}</span><b>${esc(now.text)}</b>
+      <div class="nowa"><button class="ndone" data-ctick="${now.id}">✓ Done</button><button data-clast="${now.id}">Later today ↓</button></div></div>`
+     :n?'':'<div class="tm-note">Nothing picked today. “Redo the ritual” to pick.</div>'}
+    ${rest.length?`<span class="sk nx">Next · ${rest.length}</span>${rest.map(i=>`<div class="tr" data-ctick="${i.id}"><i></i><span class="tx">${esc(i.text)}</span>${tag(i)?`<span class="lbl">${tag(i)}</span>`:''}<button class="up" data-cfirst="${i.id}" title="Do this now">↑ now</button></div>`).join('')}`:''}
     ${pers?`<div class="tr ${persDone?'ok':''}" data-cpers="1"><i>${persDone?'✓':''}</i><span class="tx">${esc(pers.text)}</span><span class="lbl">personal</span></div>`:''}
-    ${!n?'<div class="tm-note">Nothing picked today. “Redo the ritual” to pick.</div>':''}
+    ${doneToday.length?`<span class="sk nx">Done · ${doneToday.length}</span>${doneToday.map(i=>`<div class="tr ok" data-ctick="${i.id}"><i>✓</i><span class="tx">${esc(i.text)}</span></div>`).join('')}`:''}
     <div class="addone ${U().adding?'on':''}"><input id="caddin" placeholder="One more thing for today ⏎"></div>
     <div class="alldone ${n&&d===n?'on':''}">✦ All done. That’s the day — close the laptop with a clear head.</div></div></div></div>`}
 
@@ -178,6 +191,11 @@ function wire(root,ctx){const u=U(),q=s=>root.querySelectorAll('.cm '+s),onc=(s,
   onc('[data-ctick]',b=>{const i=R().items.find(x=>x.id===b.dataset.ctick);if(!i)return;
     if(i.done){i.done=false;delete i.doneAt;const p=R().plan.work;if(!p.batch.includes(i.id))p.next.push(i.id)}else ctx.finishIt(i);ctx.save();ctx.render()});
   onc('[data-cpers]',()=>{const c=R().ritual.calmPersonal,it=c&&R().town.items.find(x=>x.id===c.id);if(it){if(it.state==='done'){it.state='inbox';it.doneAt=null}else{it.state='done';it.doneAt=Date.now()}ctx.save();ctx.render()}});
+  const setOrder=ids=>{R().ritual.calmOrder={date:today(),ids};ctx.save();ctx.render()};
+  onc('[data-cfirst]',b=>{const id=b.dataset.cfirst;setOrder([id,...todayIds().filter(x=>x!==id)])});
+  onc('[data-clast]',b=>{const id=b.dataset.clast;setOrder([...todayIds().filter(x=>x!==id),id])});
+  onc('[data-cone]',()=>ctx.cp(oneThingText()));
+  onc('[data-csortnow]',()=>{U().rit={step:1,dump:'',sorted:[],picks:null,personal:''};U().open=true;ctx.save();ctx.render()});
   onc('[data-cadd]',()=>{u.adding=!u.adding;ctx.render();const n=root.querySelector('#caddin');if(n)n.focus()});
   const ai=root.querySelector('#caddin');if(ai)ai.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&ai.value.trim()){const [x]=add(ai.value.trim(),'work','batch');R().plan.work.next.push(x.id);ctx.save();ctx.render();const n=root.querySelector('#caddin');if(n)n.focus()}}}
 function pickWhere(w,root,ctx){const i=queue()[0];if(!i)return;const c=root.querySelector('#csc');
@@ -272,7 +290,7 @@ const CSS=`
 .cm .sortc.out{transform:translateX(60px) rotate(2deg);opacity:0}
 .cm .stack .behind{position:absolute;left:14px;right:14px;top:10px;bottom:-10px;background:rgba(255,255,255,.35);border-radius:24px;z-index:1}
 .cm .sortc .n{font-size:13px;color:#9A9CA0;display:flex;justify-content:space-between}.cm .sortc b{display:block;font:400 28px/1.18 var(--sans);margin:8px 0 18px}
-.cm .where{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cm .where{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.cm .where.w5{grid-template-columns:repeat(5,1fr);margin-bottom:8px}
 .cm .where button{background:#F1F2EE;border-radius:14px;padding:12px 6px 10px;font-weight:500;display:flex;flex-direction:column;align-items:center;gap:3px;border:1.5px solid transparent;color:#141414}
 @media (hover:hover){.cm .where button:hover{border-color:#141414;background:#fff}}
 .cm .where button small{font-size:11.5px;color:#9A9CA0;font-weight:400}
@@ -304,6 +322,17 @@ const CSS=`
 .cm .wkc:hover{border-color:rgba(255,255,255,.2)}.cm .wkc.done{background:rgba(217,238,85,.12);border-color:rgba(217,238,85,.35)}
 .cm .wkc i{font-style:normal;color:var(--lime);font:600 12px var(--sans);letter-spacing:.1em}.cm .wkc b{font:400 21px/1.15 var(--sans)}.cm .wkc small{opacity:.55;font-size:13.5px}
 .cm .whrs{display:flex;gap:4px;margin-top:6px}.cm .whrs em{font-style:normal;font-size:12.5px;background:rgba(255,255,255,.1);border-radius:8px;padding:4px 7px}.cm .whrs em.on{background:#fff;color:#141414}
+
+.cm .after-foot button.dark{background:var(--ink);color:#fff}
+.cm .now{background:var(--sunken);border-radius:24px;padding:26px 28px;margin:6px 0 14px;animation:cmi .35s var(--ease)}
+.cm .now b{display:block;font:400 clamp(28px,3vw,42px)/1.12 var(--sans);letter-spacing:-.02em;margin:8px 0 20px}
+.cm .nowa{display:flex;gap:10px;align-items:center}
+.cm .nowa button{border-radius:999px;padding:12px 20px;font:500 16px var(--sans);background:var(--surface);color:var(--ink-2)}
+.cm .nowa .ndone{background:#D9EE55;color:#141414;padding:14px 26px;font-size:17px}
+.cm .sk.nx{display:block;margin-top:10px}
+.cm .tr .up{margin-left:12px;font:500 13px var(--sans);color:var(--ink-3);background:var(--sunken);border-radius:999px;padding:5px 10px;opacity:0;transition:opacity .15s}
+.cm .tr:hover .up{opacity:1}
+@media (hover:none){.cm .tr .up{opacity:1}}
 @media (max-width:1100px){.cm .ritual,.cm .hside,.cm .asum,.cm .agrid .today{grid-column:1/-1}.cm .hside{flex-direction:row;flex-wrap:wrap}.cm .nt{flex:1;min-width:220px}.cm .stuck{margin-top:0}
  .cm .rsteps{grid-template-columns:1fr 1fr}.cm .rsteps .go{grid-column:1/-1;margin:18px 0 0;justify-self:start}.cm .rsteps div:nth-child(3){border-left:0;padding-left:0}.cm .wkgrid{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:760px){.cm{padding:14px 14px 40px}.cm .hgrid,.cm .agrid,.cm .rit{min-height:0}.cm .ritual{padding:28px 24px}.cm .rh{flex-direction:column;gap:6px}
